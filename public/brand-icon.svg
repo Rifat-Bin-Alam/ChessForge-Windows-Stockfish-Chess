@@ -1,0 +1,59 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024">
+  <defs>
+    <linearGradient id="bgGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#1a202c"/>
+      <stop offset="55%" stop-color="#11151c"/>
+      <stop offset="100%" stop-color="#090c10"/>
+    </linearGradient>
+    <linearGradient id="borderGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#34d399" stop-opacity="0.65"/>
+      <stop offset="50%" stop-color="#334155" stop-opacity="0.7"/>
+      <stop offset="100%" stop-color="#10b981" stop-opacity="0.5"/>
+    </linearGradient>
+    <linearGradient id="knightGrad" x1="20%" y1="10%" x2="85%" y2="95%">
+      <stop offset="0%" stop-color="#f8fafc"/>
+      <stop offset="55%" stop-color="#cbd5e1"/>
+      <stop offset="100%" stop-color="#64748b"/>
+    </linearGradient>
+    <linearGradient id="emeraldGlow" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#34d399"/>
+      <stop offset="100%" stop-color="#059669"/>
+    </linearGradient>
+  </defs>
+
+  <!-- Outer rounded tile -->
+  <rect x="32" y="32" width="960" height="960" rx="216" fill="url(#bgGrad)" stroke="url(#borderGrad)" stroke-width="14"/>
+
+  <!-- Subtle 2x2 chess motif inside background -->
+  <g opacity="0.11" fill="#94a3b8">
+    <rect x="160" y="160" width="352" height="352" rx="24"/>
+    <rect x="512" y="512" width="352" height="352" rx="24"/>
+  </g>
+
+  <!-- Emerald anvil / forge base bar -->
+  <path d="M 272 786 L 752 786 L 724 836 L 300 836 Z" fill="url(#emeraldGlow)"/>
+  <rect x="324" y="726" width="376" height="44" rx="14" fill="#1e293b" stroke="#34d399" stroke-width="6"/>
+
+  <!-- Forged geometric Knight silhouette -->
+  <path d="
+    M 340 716
+    L 356 604
+    C 362 554 398 518 456 492
+    L 496 472
+    C 476 432 438 424 392 436
+    L 314 456
+    L 276 410
+    L 334 328
+    L 388 262
+    L 372 192
+    L 444 226
+    L 492 178
+    L 524 234
+    C 618 242 696 318 712 436
+    C 726 538 708 634 678 716
+    Z" fill="url(#knightGrad)"/>
+
+  <!-- Emerald eye / forge spark accent -->
+  <polygon points="418,314 468,300 448,342" fill="#10b981"/>
+  <path d="M 556 300 C 618 332 652 404 652 504" fill="none" stroke="#10b981" stroke-width="14" stroke-linecap="round" opacity="0.85"/>
+</svg>

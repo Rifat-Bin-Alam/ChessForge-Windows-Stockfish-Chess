@@ -1,0 +1,23 @@
+[package]
+name = "chessforge"
+version = "1.0.0"
+description = "ChessForge — Offline Desktop Chess Suite with Stockfish Integration"
+authors = ["Rifat Bin Alam"]
+edition = "2021"
+
+[lib]
+name = "chessforge_lib"
+crate-type = ["rlib"]
+test = false
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+tauri = { version = "2", features = [] }
+tauri-plugin-dialog = "2"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+rusqlite = { version = "0.32", features = ["bundled"] }
+tokio = { version = "1", features = ["full"] }
+chrono = { version = "0.4", features = ["serde"] }
