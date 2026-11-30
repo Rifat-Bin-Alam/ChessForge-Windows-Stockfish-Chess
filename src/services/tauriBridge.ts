@@ -24,6 +24,14 @@ export function isTauriRuntime(): boolean {
   return typeof window !== "undefined" && "__TAURI_INTERNALS__" in window;
 }
 
+function toOptionalU64(
+  value: number | undefined,
+  min = 0
+): number | null {
+  if (value === undefined || !Number.isFinite(value)) return null;
+  return Math.max(min, Math.round(value));
+}
+
 export const tauriBridge = {
   async engineInit(): Promise<EngineStatus> {
     return invoke<EngineStatus>("engine_init");
@@ -71,14 +79,14 @@ export const tauriBridge = {
       initialFen: params.initialFen ?? null,
       movesUci: params.movesUci ?? null,
       strengthMode: params.strengthMode ?? null,
-      elo: params.elo ?? null,
-      movetimeMs: params.movetimeMs ?? null,
+      elo: toOptionalU64(params.elo, 1),
+      movetimeMs: toOptionalU64(params.movetimeMs, 1),
       untimed: params.untimed ?? null,
-      wtimeMs: params.wtimeMs ?? null,
-      btimeMs: params.btimeMs ?? null,
-      wincMs: params.wincMs ?? null,
-      bincMs: params.bincMs ?? null,
-      depthLimit: params.depthLimit ?? null,
+      wtimeMs: toOptionalU64(params.wtimeMs, 1),
+      btimeMs: toOptionalU64(params.btimeMs, 1),
+      wincMs: toOptionalU64(params.wincMs, 0),
+      bincMs: toOptionalU64(params.bincMs, 0),
+      depthLimit: toOptionalU64(params.depthLimit, 1),
     });
   },
 

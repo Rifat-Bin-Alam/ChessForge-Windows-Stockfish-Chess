@@ -18,6 +18,7 @@ import { NewGameModal, type StartGameOptions } from "./components/NewGameModal";
 import { PlayView } from "./components/PlayView";
 import { SettingsView } from "./components/SettingsView";
 import { StatisticsView } from "./components/StatisticsView";
+import { WelcomeView } from "./components/WelcomeView";
 import { DEFAULT_SETTINGS } from "./constants/themes";
 import { isTauriRuntime, tauriBridge } from "./services/tauriBridge";
 import type {
@@ -68,6 +69,7 @@ export function App() {
   const [statistics, setStatistics] = useState<StatisticsOverview | null>(null);
 
   const [newGameModalOpen, setNewGameModalOpen] = useState(false);
+  const [hasActiveGame, setHasActiveGame] = useState(false);
   const [newGameRequest, setNewGameRequest] =
     useState<StartGameOptions | null>(null);
   const [pendingResumeGame, setPendingResumeGame] =
@@ -412,26 +414,49 @@ export function App() {
 
       {/* Main Content Stage */}
       <main ref={mainRef} className="flex min-w-0 flex-1 overflow-hidden">
-        {/* Keep PlayView mounted so active clocks & game state persist seamlessly across tab switches */}
-        <div
-          className={`h-full w-full ${
-            activeTab === "play" ? "flex" : "hidden"
-          }`}
-        >
-          <PlayView
+        {/* Show branded welcome screen until a game is explicitly started or resumed */}
+        {activeTab === "play" && !hasActiveGame && (
+          <WelcomeView
             settings={settings}
             engineStatus={engineStatus}
-            boardSizePx={boardSizePx}
-            pendingResumeGame={pendingResumeGame}
-            onClearPendingResume={handleClearPendingResume}
-            onOpenNewGameModal={handleOpenNewGameModal}
-            newGameRequest={newGameRequest}
-            onConsumeNewGameRequest={handleConsumeNewGameRequest}
-            onGameSaved={handleGameSaved}
-            onOpenInAnalysis={handleOpenInAnalysisFromPlay}
-            onRestartEngine={handleRestartEngineSync}
+            games={games}
+            onNewGame={handleOpenNewGameModal}
+            onResumeGame={(game) => {
+              setPendingResumeGame(game);
+              setHasActiveGame(true);
+              setActiveTab("play");
+            }}
+            onOpenHistory={() => {
+              setActiveTab("history");
+              void refreshPersistenceData();
+            }}
+            onOpenAnalysis={() => setActiveTab("analysis")}
+            onOpenSettings={() => setActiveTab("settings")}
           />
-        </div>
+        )}
+
+        {/* Keep PlayView mounted once a game begins so clocks & game state persist seamlessly across tab switches */}
+        {hasActiveGame && (
+          <div
+            className={`h-full w-full ${
+              activeTab === "play" ? "flex" : "hidden"
+            }`}
+          >
+            <PlayView
+              settings={settings}
+              engineStatus={engineStatus}
+              boardSizePx={boardSizePx}
+              pendingResumeGame={pendingResumeGame}
+              onClearPendingResume={handleClearPendingResume}
+              onOpenNewGameModal={handleOpenNewGameModal}
+              newGameRequest={newGameRequest}
+              onConsumeNewGameRequest={handleConsumeNewGameRequest}
+              onGameSaved={handleGameSaved}
+              onOpenInAnalysis={handleOpenInAnalysisFromPlay}
+              onRestartEngine={handleRestartEngineSync}
+            />
+          </div>
+        )}
 
         {activeTab === "analysis" && (
           <AnalysisView
@@ -452,6 +477,7 @@ export function App() {
             onReplayInAnalysis={handleOpenGameInAnalysis}
             onResumeGame={(game) => {
               setPendingResumeGame(game);
+              setHasActiveGame(true);
               setActiveTab("play");
             }}
             onExportPgn={(game) => void handleExportGamePgn(game)}
@@ -482,16 +508,19 @@ export function App() {
         )}
       </main>
 
-      {/* New Match Dialog */}
-      <NewGameModal
-        open={newGameModalOpen}
-        onClose={() => setNewGameModalOpen(false)}
-        settings={settings}
-        onStartGame={(opts) => {
-          setNewGameRequest(opts);
-          setActiveTab("play");
-        }}
-      />
+      {/* New Match Dialog (mounted on open so saved settings defaults are applied) */}
+      {newGameModalOpen && (
+        <NewGameModal
+          open
+          onClose={() => setNewGameModalOpen(false)}
+          settings={settings}
+          onStartGame={(opts) => {
+            setNewGameRequest(opts);
+            setHasActiveGame(true);
+            setActiveTab("play");
+          }}
+        />
+      )}
     </div>
   );
 }

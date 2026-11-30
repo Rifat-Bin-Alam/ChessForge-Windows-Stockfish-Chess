@@ -1,85 +1,90 @@
 # ChessForge — Offline Windows Chess Game Powered by Stockfish
 
-**ChessForge** is an offline Windows desktop chess game and chess analysis software built by **Rifat Bin Alam**. Powered by the **Stockfish 19** chess engine (`UCI` with embedded NNUE), ChessForge lets you play chess against the computer at calibrated difficulty levels, practice with precision chess clocks, analyze positions with multi-PV lines, and review your games locally with SQLite persistence.
+**ChessForge** is a standalone offline desktop chess game and analysis suite for Windows, developed by **Rifat Bin Alam**. Powered by **Stockfish 19** (`UCI` with embedded NNUE evaluation), it lets you play chess against the computer at calibrated playing strengths, practice with precision chess clocks, analyze lines in multi-PV mode, and track your games locally with SQLite.
 
----
-
-## Overview
-
-ChessForge is a standalone desktop chess application for Windows 11 x64 (and Windows 10 x64 with Microsoft Edge WebView2 Runtime). Once installed, everything runs locally on your machine with no internet connection, account, or cloud dependency.
-
----
-
-## Features
-
-### Playing Against Stockfish
-
-- **Official Stockfish 19 Engine**: Runs locally as an asynchronous UCI child process with embedded NNUE evaluation (`nn-1a298aa575a0.nnue`).
-- **8-Tier Difficulty Scaling (`Beginner` to `Maximum`)**:
-  - Presets from `400` to `2800` Elo plus `Maximum`, and a custom Elo slider (`100`–`3190`).
-  - **Low Elo (`100–1319`)**: Uses Stockfish `Skill Level` and `MultiPV` Boltzmann move selection for natural beginner and casual play.
-  - **High Elo (`1320–3190`)**: Uses Stockfish native `UCI_LimitStrength` and `UCI_Elo` with clock-aware search budgets.
-  - **Maximum**: Disables all strength limiting (`UCI_LimitStrength = false`, `Skill Level = 20`, `MultiPV = 1`) and uses Stockfish's full iterative deepening with adaptive time management.
-- **Hardware-Aware Optimization**: Automatically scales default CPU `Threads` and `Hash` memory to your system hardware while allowing manual tuning in Settings.
-- **Live Engine Telemetry**: View real-time evaluation, `Depth / SelDepth`, `Nodes`, `NPS`, search time, PV continuation, and switch difficulty mid-match.
-
-### Chessboard & Rules
-
-- Interactive drag-and-drop and click-to-move 8x8 board powered by `chess.js`.
-- Legal move indicators, last-move highlights, check highlights, and interactive pawn promotion picker.
-- Full rules enforcement: castling, en passant, checkmate, stalemate, threefold repetition, insufficient material, and 50-move rule.
-- Captured pieces strip with material advantage, board flip (`F`), coordinate labels, responsive board scaling, Undo/Redo, and move history navigation.
-
-### Game Modes & Time Controls
-
-- **Modes**: `vs Computer`, `Training`, `Free Practice`, `Timed Practice`, and `Custom FEN`.
-- **Side Selection**: Play as `White`, `Black`, or `Random`.
-- **Time Controls**: `Untimed`, `1 min`, `2 min`, `3 min`, `3 + 2`, `5 min`, `5 + 3`, `10 min`, `10 + 5`, `15 min`, `15 + 10`, `30 min`, `30 + 20`, plus `Custom` (independent White/Black initial time, increment, and delay).
-- Monotonic `performance.now()` clocks with pause/resume support and clean takeback clock restoration.
-
-### Analysis, Hints & Game Review
-
-- **Multi-PV Analysis Studio**: Live top-3 Stockfish lines, evaluation bar, clickable PV continuations, and free board exploration with **Return to Original**.
-- **Game Review**: Win-probability-based move quality classification (`Best`, `Excellent`, `Good`, `Inaccuracy`, `Mistake`, `Blunder`) and White/Black accuracy percentages.
-- **Hints, FEN & PGN**: Non-moving hint arrows during matches, FEN copy/load/validation, and PGN import/export via native Windows file dialogs.
-
-### Game History, Statistics & Customization
-
-- **Local SQLite Storage**: Persists finished and unfinished games, PGNs, FENs, and settings in `chessforge.db`.
-- **Statistics Dashboard**: Tracks total games, W/D/L, win rate, win streaks, checkmates delivered/suffered, longest game, average duration, and breakdowns by Elo and time control.
-- **Themes & Sound**: Dark Graphite and Light Studio UI themes, 6 board themes (`Classic Wood`, `Tournament`, `Slate`, `Emerald`, `Midnight`, `Minimal`), 3 SVG piece sets (`Classic`, `Modern`, `Minimal`), and toggleable Web Audio API sound effects.
+Once installed, ChessForge runs completely offline with no accounts, browser tabs, or internet connection required.
 
 ---
 
 ## Screenshots
 
-Screenshots will be added to [`docs/screenshots/`](docs/screenshots/). Planned captures:
+### Active Match & Engine Telemetry
+![ChessForge Gameplay](docs/screenshots/play-view.png)
 
-- `docs/screenshots/play-view.png` — Active `vs Computer` match (board, clocks, evaluation bar, and Engine Info panel)
-- `docs/screenshots/analysis-view.png` — Analysis Studio with Multi-PV lines and Game Review summary
-- `docs/screenshots/new-game-modal.png` — New Match Setup dialog (modes, Elo tiers, and time controls)
-- `docs/screenshots/statistics-view.png` — Statistics Dashboard (win rate, streaks, and breakdowns)
+### Match Setup (Game Modes, Difficulty & Time Controls)
+![ChessForge New Match Setup](docs/screenshots/new-game-modal.png)
+
+### Multi-PV Analysis & Game Review
+![ChessForge Analysis Studio](docs/screenshots/analysis-view.png)
+
+### Performance & Statistics Dashboard
+![ChessForge Statistics Dashboard](docs/screenshots/statistics-view.png)
+
+---
+
+## Features
+
+### Gameplay & Board Interaction
+
+- **Welcome Screen & Clean Match Startup**: Launches into a focused welcome screen with quick access to **New Game**, saved-match continuation (when an unfinished game exists), **Games History**, **Analysis**, and **Settings**.
+- **Interactive 8x8 Chessboard**: Smooth drag-and-drop and click-to-move controls backed by `chess.js`, legal move indicators, last-move highlights, check highlights, and an interactive pawn promotion picker.
+- **Complete Chess Rules**: Enforces castling, en passant, pawn promotion, checkmate, stalemate, threefold repetition, insufficient material, and the 50-move rule.
+- **Match Controls**: Supports Undo/Redo, move history scrubbing, captured-piece & material advantage tracking, board flip (`F`), Pause/Resume, Draw offers/claims, Resign, and in-match FEN copy/load.
+
+### Stockfish 19 AI & Playing Strength
+
+- **Bundled Stockfish 19 Engine**: Spawns the official Windows x64 Stockfish 19 executable (`stockfish.exe` with embedded `nn-1a298aa575a0.nnue`) asynchronously over stdio (`CREATE_NO_WINDOW`).
+- **8-Tier Difficulty Scaling (`Beginner` to `Maximum`)**:
+  - Presets from `400` to `2800` Elo plus `Max`, alongside a continuous `100`–`3190` Elo slider.
+  - **Low Elo (`100–1319`)**: Calibrated `Skill Level` and `MultiPV` Boltzmann move selection for approachable beginner and casual play.
+  - **High Elo (`1320–3190`)**: Native `UCI_LimitStrength` and `UCI_Elo` with adaptive clock-aware search budgets.
+  - **Maximum**: Full unrestricted Stockfish strength (`UCI_LimitStrength = false`, `Skill Level = 20`, `MultiPV = 1`).
+- **Hardware-Aware Defaults**: Automatically detects CPU cores and RAM to suggest optimal `Threads` and `Hash` settings while allowing manual override in Preferences.
+- **Live Search Telemetry**: Displays live evaluation bar, score, `Depth / SelDepth`, nodes, nodes per second, search time, principal variation, optional UCI log inspection, and mid-match difficulty switching.
+
+### Game Modes & Time Controls
+
+- **5 Game Modes**: `vs Computer`, `Training` (hints & takebacks enabled), `Free Practice` (untimed local board), `Timed Practice` (two-player local clocks), and `Custom FEN`.
+- **Side Selection**: Play as `White`, `Black`, or `Random`.
+- **Time Controls**: `Untimed`, `1 min`, `2 min`, `3 min`, `3 + 2`, `5 min`, `5 + 3`, `10 min`, `10 + 5`, `15 min`, `15 + 10`, `30 min`, `30 + 20`, plus `Custom` clocks supporting asymmetric White/Black starting times, increment, and delay.
+
+### Analysis Studio, Game History & Customization
+
+- **Multi-PV Analysis & Game Review**: Inspect top-3 Stockfish variations, click continuations onto the board, toggle arrows/evaluation bar, explore side lines with **Return to Original**, and run full-game accuracy reviews (`Best`, `Excellent`, `Good`, `Inaccuracy`, `Mistake`, `Blunder`).
+- **Local SQLite History & Statistics**: Stores games, PGNs, FENs, and user preferences in local SQLite (`chessforge.db`), with search/filtering, unfinished match **Resume**, native PGN import/export, and lifetime win-rate/streak/Elo statistics.
+- **Themes & Sound**: `Dark Graphite` and `Light Studio` interface modes, 6 board themes (`Classic Wood`, `Tournament`, `Slate`, `Emerald`, `Midnight`, `Minimal`), 3 open-source SVG piece styles (`Classic`, `Modern`, `Minimal`), board scaling, and synthesized Web Audio sound effects.
+
+---
+
+## How to Use
+
+1. Launch **ChessForge** to open the Welcome screen and click **New Game** (or **New Match** in the sidebar).
+2. Choose a mode (e.g., `vs Computer` or `Training`), your side (`White`, `Black`, or `Random`), Stockfish strength (`400`–`3190` or `Max`), and a time control (`Untimed` or timed with optional increment/delay).
+3. Play moves by dragging pieces or clicking source and destination squares; use **Pause**, **Undo**, **Flip** (`F`), **Hint**, **Save**, or **Analyze** at any time.
+4. Visit **Games History** to resume saved unfinished games, export `.pgn` files, or open completed matches in **Analysis** for a move-by-move review.
 
 ---
 
 ## System Requirements
 
-- **OS**: Windows 11 x64 (or Windows 10 x64 with Microsoft Edge WebView2 Runtime)
-- **Architecture**: x86_64
-- **Internet**: Not required (100% offline after installation)
+| Requirement | Details |
+|---|---|
+| **Operating System** | Windows 11 x64 (or Windows 10 x64 with Microsoft Edge WebView2 Runtime) |
+| **Architecture** | x86_64 (64-bit Windows) |
+| **Network** | Offline after installation (no internet connection required) |
 
 ---
 
-## Installation & Running
+## Installation
 
 ### Windows Installer (Recommended)
 
-1. Download the Windows installer (`ChessForge-Setup-x64.exe` / `ChessForge_1.0.0_x64-setup.exe`) from the **Releases** page.
+1. Download the latest `ChessForge_1.0.0_x64-setup.exe` installer from the GitHub **Releases** page.
 2. Run the installer and launch **ChessForge** from the Start Menu or Desktop shortcut.
 
-### Portable / Direct Run
+### Portable Directory Structure
 
-If running directly from a build folder without the installer, keep `ChessForge.exe`, `WebView2Loader.dll`, and `resources/stockfish/stockfish.exe` together in the same directory structure.
+If running directly from a compiled build folder rather than the installer, keep `ChessForge.exe`, `WebView2Loader.dll`, and `resources/stockfish/stockfish.exe` (with `Copying.txt`) together in the same directory hierarchy.
 
 ---
 
@@ -88,59 +93,72 @@ If running directly from a build folder without the installer, keep `ChessForge.
 ### Prerequisites
 
 - **Node.js** 22+ and **npm** 10+
-- **Rust** (`x86_64-pc-windows-gnu` with MinGW-w64 GCC, or `x86_64-pc-windows-msvc`)
-- Stockfish 19 binary at `src-tauri/resources/stockfish/stockfish.exe`
+- **Rust** toolchain (`x86_64-pc-windows-gnu` with WinLibs MinGW-w64 GCC, or `x86_64-pc-windows-msvc`)
+- Bundled Stockfish 19 binary at `src-tauri/resources/stockfish/stockfish.exe` (included in repository)
 
-### Commands
+### Build & Test Commands
 
 ```powershell
-# Install frontend dependencies
+# 1. Install frontend dependencies
 npm install
 
-# Run frontend unit and component tests (Vitest)
+# 2. Run frontend unit and component tests (Vitest)
 npm test
 
-# Run Rust backend, SQLite, and Stockfish integration tests
+# 3. Build TypeScript & Vite production assets
+npm run build
+
+# 4. Run Rust backend, SQLite, and Stockfish integration tests
 cd src-tauri
 cargo test --bin chessforge
 cd ..
 
-# Launch desktop app in development mode
+# 5. Launch desktop app in development mode
 npm run tauri dev
 
-# Build standalone Windows release executable and NSIS installer
+# 6. Build release executable and NSIS Windows installer
 npm run tauri build
 ```
 
-The NSIS installer is generated at `src-tauri/target/release/bundle/nsis/ChessForge_1.0.0_x64-setup.exe`.
+Release artifacts are output to `src-tauri/target/release/ChessForge.exe` and `src-tauri/target/release/bundle/nsis/ChessForge_1.0.0_x64-setup.exe`.
 
 ---
 
 ## Technology Stack
 
-- **Desktop Shell & Backend**: Tauri 2, Rust, Tokio, `rusqlite` (bundled SQLite)
-- **Chess Engine**: Stockfish 19 (`UCI` + embedded NNUE)
-- **Frontend**: React 19, TypeScript, Vite, Tailwind CSS v4, Lucide Icons
-- **Chess Rules & PGN/FEN**: `chess.js`
-- **Testing**: Vitest, Testing Library, Cargo test
+| Layer | Technologies |
+|---|---|
+| **Desktop Shell & Backend** | Tauri 2, Rust, Tokio (async UCI process manager), `rusqlite` (bundled SQLite) |
+| **Chess Engine** | Stockfish 19 (`UCI` protocol with embedded NNUE) |
+| **Frontend UI** | React 19, TypeScript, Vite, Tailwind CSS v4, Lucide Icons |
+| **Chess Rules & Review** | `chess.js`, PGN/FEN utilities, Win%-based accuracy analyzer |
+| **Testing** | Vitest, React Testing Library, `cargo test` |
 
 ---
 
-## Documentation
+## Project Documentation
 
 - [Technical Architecture](TECHNICAL_ARCHITECTURE.md)
-- [Testing Guide](TESTING.md)
+- [Testing Report](TESTING.md)
 - [Changelog](CHANGELOG.md)
 - [Project Status](PROJECT_STATUS.md)
-- [Asset Licenses](ASSET_LICENSES.md)
-- [Contributing](CONTRIBUTING.md)
+- [Asset & Third-Party Licenses](ASSET_LICENSES.md)
+- [Contributing Guidelines](CONTRIBUTING.md)
 - [Security Policy](SECURITY.md)
 
 ---
 
-## License
+## Stockfish Distribution & Licensing
 
-ChessForge bundles **Stockfish 19**, which is licensed under the **GNU General Public License v3.0 (GPL-3.0)**. Third-party piece sets and library licenses are documented in [ASSET_LICENSES.md](ASSET_LICENSES.md).
+ChessForge executes the official **Stockfish 19** binary ([official-stockfish/Stockfish](https://github.com/official-stockfish/Stockfish)) as an external UCI child process over standard I/O. Stockfish is licensed under the **GNU General Public License v3.0 (GPL-3.0)**, and its verbatim license document is included alongside the executable at [src-tauri/resources/stockfish/Copying.txt](src-tauri/resources/stockfish/Copying.txt) (and bundled in packaged Windows releases).
+
+Licenses and attributions for the bundled SVG piece sets (`cburnett`, `chessnut`, `firi`) and frontend/Rust libraries are detailed in [ASSET_LICENSES.md](ASSET_LICENSES.md).
+
+---
+
+## Contributing
+
+Contributions are welcome. Please review [CONTRIBUTING.md](CONTRIBUTING.md) before opening a pull request and ensure `npm test`, `npm run build`, and `cargo test --bin chessforge` pass locally.
 
 ---
 
@@ -148,6 +166,6 @@ ChessForge bundles **Stockfish 19**, which is licensed under the **GNU General P
 
 **Developed by Rifat Bin Alam**
 
-- Portfolio: [rifat-bin-alam.vercel.app](https://rifat-bin-alam.vercel.app/)
-- GitHub: [@Rifat-Bin-Alam](https://github.com/Rifat-Bin-Alam)
-- LinkedIn: [linkedin.com/in/rifat-bin-alam](https://www.linkedin.com/in/rifat-bin-alam/)
+- **Portfolio**: [rifat-bin-alam.vercel.app](https://rifat-bin-alam.vercel.app/)
+- **GitHub**: [@Rifat-Bin-Alam](https://github.com/Rifat-Bin-Alam)
+- **LinkedIn**: [linkedin.com/in/rifat-bin-alam](https://www.linkedin.com/in/rifat-bin-alam/)

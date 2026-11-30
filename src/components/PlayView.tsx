@@ -1,4 +1,11 @@
-import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import React, {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import { Chess } from "chess.js";
 import {
   ArrowLeftRight,
@@ -140,21 +147,8 @@ export const PlayView: React.FC<PlayViewProps> = ({
   onOpenInAnalysis,
   onRestartEngine,
 }) => {
-  const initialDefaultTc =
-    TIME_CONTROL_PRESETS.find((t) => t.id === settings.defaultTimeControlId) ??
-    TIME_CONTROL_PRESETS[6];
-
-  const [match, setMatch] = useState<ActiveMatchState>(() =>
-    buildMatchFromOptions({
-      mode: "vs_computer",
-      playerColor: settings.defaultColor,
-      engineMode: settings.defaultEngineMode,
-      engineElo: settings.defaultEngineElo,
-      timeControl: initialDefaultTc,
-      initialFen: STANDARD_START_FEN,
-      playVsEngineInCustomFen: true,
-    })
-  );
+  // Match remains null until explicitly started (NewGameModal) or resumed (History)
+  const [match, setMatch] = useState<ActiveMatchState | null>(null);
 
   const [moves, setMoves] = useState<RecordedMove[]>([]);
   const [redoStack, setRedoStack] = useState<RecordedMove[]>([]);
@@ -169,30 +163,25 @@ export const PlayView: React.FC<PlayViewProps> = ({
     useState<GameResultReason>("in_progress");
   const [statusNotice, setStatusNotice] = useState<string | null>(null);
 
-  // Monotonic high-precision clock state
+  // Monotonic high-precision clock state (idle until startFreshMatch initializes a game)
   const clockRef = useRef<{
     whiteBaseMs: number;
     blackBaseMs: number;
     turnStartedPerfMs: number | null;
     snapshots: Array<{ whiteMs: number; blackMs: number }>;
   }>({
-    whiteBaseMs: initialDefaultTc.whiteInitialMs,
-    blackBaseMs: initialDefaultTc.blackInitialMs,
-    turnStartedPerfMs: initialDefaultTc.untimed ? null : performance.now(),
-    snapshots: [
-      {
-        whiteMs: initialDefaultTc.whiteInitialMs,
-        blackMs: initialDefaultTc.blackInitialMs,
-      },
-    ],
+    whiteBaseMs: 0,
+    blackBaseMs: 0,
+    turnStartedPerfMs: null,
+    snapshots: [],
   });
 
   const [displayClocks, setDisplayClocks] = useState<{
     whiteMs: number;
     blackMs: number;
   }>({
-    whiteMs: initialDefaultTc.whiteInitialMs,
-    blackMs: initialDefaultTc.blackInitialMs,
+    whiteMs: 0,
+    blackMs: 0,
   });
 
   const matchStartPerfRef = useRef<number>(performance.now());
@@ -219,27 +208,35 @@ export const PlayView: React.FC<PlayViewProps> = ({
   const [copiedFen, setCopiedFen] = useState(false);
   const [savedNotice, setSavedNotice] = useState<string | null>(null);
 
+  const initialFenForBoard = match?.initialFen ?? STANDARD_START_FEN;
+
   const liveChess = useMemo(() => {
-    const c = new Chess(match.initialFen);
-    for (const m of moves) {
-      c.move({ from: m.from, to: m.to, promotion: m.promotion });
+    try {
+      const c = new Chess(initialFenForBoard);
+      for (const m of moves) {
+        c.move({ from: m.from, to: m.to, promotion: m.promotion });
+      }
+      return c;
+    } catch {
+      return new Chess();
     }
-    return c;
-  }, [match.initialFen, moves]);
+  }, [initialFenForBoard, moves]);
 
   const liveFen = useMemo(() => liveChess.fen(), [liveChess]);
   const liveTurn = liveChess.turn();
-  const usesEngine = match.engineMode !== "none";
-  const engineColor: PieceColor | null = usesEngine
-    ? match.playerColor === "w"
-      ? "b"
-      : "w"
-    : null;
+  const usesEngine = Boolean(match && match.engineMode !== "none");
+  const engineColor: PieceColor | null =
+    usesEngine && match
+      ? match.playerColor === "w"
+        ? "b"
+        : "w"
+      : null;
 
   const displayedFen = useMemo(() => {
+    if (!match) return STANDARD_START_FEN;
     if (viewPly <= 0) return match.initialFen;
     return moves[Math.min(viewPly - 1, moves.length - 1)]?.fenAfter ?? liveFen;
-  }, [match.initialFen, moves, viewPly, liveFen]);
+  }, [match, moves, viewPly, liveFen]);
 
   const displayedChess = useMemo(() => {
     try {
@@ -250,8 +247,8 @@ export const PlayView: React.FC<PlayViewProps> = ({
   }, [displayedFen]);
 
   const captured = useMemo(
-    () => calculateCapturedMaterial(displayedChess, match.initialFen),
-    [displayedChess, match.initialFen]
+    () => calculateCapturedMaterial(displayedChess, initialFenForBoard),
+    [displayedChess, initialFenForBoard]
   );
 
   const getActiveDurationMs = useCallback(() => {
@@ -339,8 +336,14 @@ export const PlayView: React.FC<PlayViewProps> = ({
         .then(() => tauriBridge.engineNewGame())
         .catch(() => {});
 
-      const wInit = preloadedClocks?.whiteMs ?? nextMatch.timeControl.whiteInitialMs;
-      const bInit = preloadedClocks?.blackMs ?? nextMatch.timeControl.blackInitialMs;
+      const wInit = Math.max(
+        0,
+        Math.round(preloadedClocks?.whiteMs ?? nextMatch.timeControl.whiteInitialMs)
+      );
+      const bInit = Math.max(
+        0,
+        Math.round(preloadedClocks?.blackMs ?? nextMatch.timeControl.blackInitialMs)
+      );
 
       clockRef.current = {
         whiteBaseMs: wInit,
@@ -394,14 +397,15 @@ export const PlayView: React.FC<PlayViewProps> = ({
 
   // Consume NewGameModal request (at most once per request object)
   const consumedReqRef = useRef<StartGameOptions | null>(null);
+  const consumedResumeRef = useRef<SavedGameRecord | null>(null);
   const latestStateRef = useRef({ match, moves, liveFen, gameStatus });
   latestStateRef.current = { match, moves, liveFen, gameStatus };
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (!newGameRequest || consumedReqRef.current === newGameRequest) return;
     consumedReqRef.current = newGameRequest;
     const snap = latestStateRef.current;
-    if (snap.gameStatus !== "ended" && snap.moves.length >= 2) {
+    if (snap.match && snap.gameStatus !== "ended" && snap.moves.length >= 2) {
       void persistGameRecord({
         matchObj: snap.match,
         movesList: snap.moves,
@@ -417,9 +421,11 @@ export const PlayView: React.FC<PlayViewProps> = ({
   }, [newGameRequest, onConsumeNewGameRequest, startFreshMatch, persistGameRecord]);
 
   // Resume unfinished game from History
-  useEffect(() => {
-    if (!pendingResumeGame) return;
+  useLayoutEffect(() => {
+    if (!pendingResumeGame || consumedResumeRef.current === pendingResumeGame) return;
+    consumedResumeRef.current = pendingResumeGame;
     const parsed = parsePgnToMoves(pendingResumeGame.pgn);
+    const validInitial = validateChessFen(pendingResumeGame.initialFen).ok;
     let tc: TimeControlConfig = TIME_CONTROL_PRESETS[0];
     try {
       tc = JSON.parse(pendingResumeGame.timeControlJson) as TimeControlConfig;
@@ -438,7 +444,7 @@ export const PlayView: React.FC<PlayViewProps> = ({
       engineMode: pendingResumeGame.engineMode,
       engineElo: pendingResumeGame.engineElo ?? 1200,
       timeControl: tc,
-      initialFen: pendingResumeGame.initialFen,
+      initialFen: validInitial ? pendingResumeGame.initialFen : STANDARD_START_FEN,
       whiteName: pendingResumeGame.whiteName,
       blackName: pendingResumeGame.blackName,
     };
@@ -465,6 +471,7 @@ export const PlayView: React.FC<PlayViewProps> = ({
       finalMoves: RecordedMove[],
       customMessage?: string
     ) => {
+      if (!match) return;
       sessionGenRef.current += 1;
       void tauriBridge.engineStop().catch(() => {});
       clockRef.current.turnStartedPerfMs = null;
@@ -489,7 +496,7 @@ export const PlayView: React.FC<PlayViewProps> = ({
 
   // Monotonic clock ticker & timeout detector
   useEffect(() => {
-    if (match.timeControl.untimed || gameStatus !== "active") return;
+    if (!match || match.timeControl.untimed || gameStatus !== "active") return;
 
     const timer = window.setInterval(() => {
       const c = clockRef.current;
@@ -525,11 +532,11 @@ export const PlayView: React.FC<PlayViewProps> = ({
     }, 50);
 
     return () => window.clearInterval(timer);
-  }, [match.timeControl, gameStatus, liveTurn, liveChess, moves, endGame]);
+  }, [match, gameStatus, liveTurn, liveChess, moves, endGame]);
 
   const commitMoveToMatch = useCallback(
     (from: string, to: string, promotion?: string): boolean => {
-      if (gameStatus !== "active") return false;
+      if (!match || gameStatus !== "active") return false;
       const nextChess = new Chess(liveFen);
       let played;
       try {
@@ -547,13 +554,13 @@ export const PlayView: React.FC<PlayViewProps> = ({
 
       if (!match.timeControl.untimed && c.turnStartedPerfMs !== null) {
         const elapsed = Math.max(0, now - c.turnStartedPerfMs);
-        const charged = Math.max(0, elapsed - match.timeControl.delayMs);
+        const charged = Math.max(0, Math.round(elapsed - match.timeControl.delayMs));
         if (played.color === "w") {
-          newWhite = Math.max(0, c.whiteBaseMs - charged);
-          if (newWhite > 0) newWhite += match.timeControl.incrementMs;
+          newWhite = Math.max(0, Math.round(c.whiteBaseMs) - charged);
+          if (newWhite > 0) newWhite += Math.round(match.timeControl.incrementMs);
         } else {
-          newBlack = Math.max(0, c.blackBaseMs - charged);
-          if (newBlack > 0) newBlack += match.timeControl.incrementMs;
+          newBlack = Math.max(0, Math.round(c.blackBaseMs) - charged);
+          if (newBlack > 0) newBlack += Math.round(match.timeControl.incrementMs);
         }
         c.whiteBaseMs = newWhite;
         c.blackBaseMs = newBlack;
@@ -600,7 +607,7 @@ export const PlayView: React.FC<PlayViewProps> = ({
 
       return true;
     },
-    [gameStatus, liveFen, match.timeControl, moves, endGame]
+    [match, gameStatus, liveFen, moves, endGame]
   );
 
   // Keep latest commitMoveToMatch and moves in refs so engine turn effect never re-triggers or cancels on callback identity churn
@@ -608,14 +615,17 @@ export const PlayView: React.FC<PlayViewProps> = ({
   commitMoveRef.current = commitMoveToMatch;
   const movesUciRef = useRef<string[]>([]);
   movesUciRef.current = moves.map((m) => m.uci);
-  const initialFenRef = useRef<string>(match.initialFen);
-  initialFenRef.current = match.initialFen;
-  const timeControlRef = useRef<TimeControlConfig>(match.timeControl);
-  timeControlRef.current = match.timeControl;
+  const initialFenRef = useRef<string>(initialFenForBoard);
+  initialFenRef.current = initialFenForBoard;
+  const timeControlRef = useRef<TimeControlConfig>(
+    match?.timeControl ?? TIME_CONTROL_PRESETS[0]
+  );
+  timeControlRef.current = match?.timeControl ?? TIME_CONTROL_PRESETS[0];
 
   // Stockfish turn orchestration
   useEffect(() => {
     if (
+      !match ||
       gameStatus !== "active" ||
       !usesEngine ||
       !engineColor ||
@@ -626,6 +636,8 @@ export const PlayView: React.FC<PlayViewProps> = ({
       return;
     }
 
+    const strengthMode = match.engineMode === "max" ? "max" : "elo";
+    const elo = match.engineElo;
     const mySession = sessionGenRef.current;
     let cancelled = false;
     setEngineThinking(true);
@@ -638,8 +650,8 @@ export const PlayView: React.FC<PlayViewProps> = ({
         const tc = timeControlRef.current;
         const c = clockRef.current;
         const now = performance.now();
-        let wtimeMs = c.whiteBaseMs;
-        let btimeMs = c.blackBaseMs;
+        let wtimeMs = Math.max(1, Math.round(c.whiteBaseMs));
+        let btimeMs = Math.max(1, Math.round(c.blackBaseMs));
         if (!tc.untimed && c.turnStartedPerfMs !== null) {
           const charged = Math.max(0, now - c.turnStartedPerfMs - tc.delayMs);
           if (liveTurn === "w") {
@@ -648,18 +660,20 @@ export const PlayView: React.FC<PlayViewProps> = ({
             btimeMs = Math.max(50, Math.round(c.blackBaseMs - charged));
           }
         }
+        const wincMs = Math.max(0, Math.round(tc.incrementMs + tc.delayMs));
+        const bincMs = Math.max(0, Math.round(tc.incrementMs + tc.delayMs));
 
         const resp = await tauriBridge.engineGetBestMove({
           fen: liveFen,
           initialFen: initialFenRef.current,
           movesUci: movesUciRef.current,
-          strengthMode: match.engineMode === "max" ? "max" : "elo",
-          elo: match.engineElo,
+          strengthMode,
+          elo,
           untimed: tc.untimed,
           wtimeMs: tc.untimed ? undefined : wtimeMs,
           btimeMs: tc.untimed ? undefined : btimeMs,
-          wincMs: tc.untimed ? undefined : tc.incrementMs + tc.delayMs,
-          bincMs: tc.untimed ? undefined : tc.incrementMs + tc.delayMs,
+          wincMs: tc.untimed ? undefined : wincMs,
+          bincMs: tc.untimed ? undefined : bincMs,
         });
 
         if (cancelled || mySession !== sessionGenRef.current || resp.cancelled) {
@@ -718,14 +732,14 @@ export const PlayView: React.FC<PlayViewProps> = ({
     liveTurn,
     engineStatus.ready,
     liveFen,
-    match.id,
-    match.timeControl.untimed,
-    match.engineMode,
-    match.engineElo,
+    match?.id,
+    match?.timeControl.untimed,
+    match?.engineMode,
+    match?.engineElo,
   ]);
 
   const handlePauseToggle = () => {
-    if (gameStatus === "ended") return;
+    if (!match || gameStatus === "ended") return;
     const c = clockRef.current;
     const now = performance.now();
 
@@ -733,11 +747,11 @@ export const PlayView: React.FC<PlayViewProps> = ({
       // Freeze active player's elapsed time
       if (!match.timeControl.untimed && c.turnStartedPerfMs !== null) {
         const elapsed = Math.max(0, now - c.turnStartedPerfMs);
-        const charged = Math.max(0, elapsed - match.timeControl.delayMs);
+        const charged = Math.max(0, Math.round(elapsed - match.timeControl.delayMs));
         if (liveTurn === "w") {
-          c.whiteBaseMs = Math.max(0, c.whiteBaseMs - charged);
+          c.whiteBaseMs = Math.max(0, Math.round(c.whiteBaseMs) - charged);
         } else {
-          c.blackBaseMs = Math.max(0, c.blackBaseMs - charged);
+          c.blackBaseMs = Math.max(0, Math.round(c.blackBaseMs) - charged);
         }
         c.turnStartedPerfMs = null;
         setDisplayClocks({ whiteMs: c.whiteBaseMs, blackMs: c.blackBaseMs });
@@ -762,13 +776,14 @@ export const PlayView: React.FC<PlayViewProps> = ({
   };
 
   const canUndo =
+    Boolean(match) &&
     moves.length > 0 &&
     gameStatus !== "ended" &&
-    (settings.allowTakebacks || match.mode !== "vs_computer") &&
+    (settings.allowTakebacks || match?.mode !== "vs_computer") &&
     !(usesEngine && engineColor !== null && moves.length === 1 && liveTurn !== engineColor);
 
   const handleUndo = () => {
-    if (!canUndo) return;
+    if (!match || !canUndo) return;
 
     sessionGenRef.current += 1;
     void tauriBridge.engineStop().catch(() => {});
@@ -830,6 +845,7 @@ export const PlayView: React.FC<PlayViewProps> = ({
   };
 
   const handleRequestHint = async () => {
+    if (!match) return;
     if (!settings.allowHints && match.mode === "vs_computer") return;
     if (!engineStatus.ready || gameStatus !== "active") return;
     if (usesEngine && liveTurn === engineColor) return;
@@ -867,7 +883,7 @@ export const PlayView: React.FC<PlayViewProps> = ({
   };
 
   const handleResign = () => {
-    if (gameStatus === "ended") return;
+    if (!match || gameStatus === "ended") return;
     const resigningColor: PieceColor =
       match.playerColor === "w" || match.playerColor === "b"
         ? match.playerColor
@@ -884,7 +900,7 @@ export const PlayView: React.FC<PlayViewProps> = ({
   };
 
   const handleOfferOrClaimDraw = async () => {
-    if (gameStatus === "ended") return;
+    if (!match || gameStatus === "ended") return;
     if (liveChess.isThreefoldRepetition()) {
       endGame(
         "1/2-1/2",
@@ -947,6 +963,7 @@ export const PlayView: React.FC<PlayViewProps> = ({
   };
 
   const handleSaveUnfinished = async () => {
+    if (!match) return;
     await persistGameRecord({
       matchObj: match,
       movesList: moves,
@@ -960,6 +977,7 @@ export const PlayView: React.FC<PlayViewProps> = ({
   };
 
   const handleApplyQuickFen = () => {
+    if (!match) return;
     const check = validateChessFen(fenDraft);
     if (!check.ok) {
       setFenError(check.error ?? "Invalid FEN");
@@ -1025,7 +1043,7 @@ export const PlayView: React.FC<PlayViewProps> = ({
 
   const handleChangeEngineStrength = useCallback(
     (nextMode: "elo" | "max", nextElo: number) => {
-      if (!usesEngine) return;
+      if (!match || !usesEngine) return;
       sessionGenRef.current += 1;
       void tauriBridge.engineStop().catch(() => {});
       setEngineThinking(false);
@@ -1035,13 +1053,17 @@ export const PlayView: React.FC<PlayViewProps> = ({
       const engineLabel =
         nextMode === "max" ? "Stockfish (Max)" : `Stockfish (${clampedElo})`;
 
-      setMatch((prev) => ({
-        ...prev,
-        engineMode: nextMode,
-        engineElo: clampedElo,
-        whiteName: prev.playerColor === "b" ? engineLabel : prev.whiteName,
-        blackName: prev.playerColor === "w" ? engineLabel : prev.blackName,
-      }));
+      setMatch((prev) =>
+        prev
+          ? {
+              ...prev,
+              engineMode: nextMode,
+              engineElo: clampedElo,
+              whiteName: prev.playerColor === "b" ? engineLabel : prev.whiteName,
+              blackName: prev.playerColor === "w" ? engineLabel : prev.blackName,
+            }
+          : prev
+      );
 
       void tauriBridge
         .engineConfigure({
@@ -1052,8 +1074,26 @@ export const PlayView: React.FC<PlayViewProps> = ({
         })
         .catch(() => {});
     },
-    [usesEngine, settings.engineThreads, settings.engineHashMb]
+    [match, usesEngine, settings.engineThreads, settings.engineHashMb]
   );
+
+  if (!match) {
+    return (
+      <div className="flex h-full min-h-0 flex-1 flex-col items-center justify-center gap-4 p-6 text-center">
+        <p className="text-sm text-[var(--cf-text-secondary)]">
+          No active game session. Start a new match to begin playing.
+        </p>
+        <button
+          type="button"
+          onClick={onOpenNewGameModal}
+          className="inline-flex items-center gap-2 rounded-xl bg-emerald-600 px-5 py-2.5 text-xs font-semibold text-white shadow-sm transition hover:bg-emerald-500"
+        >
+          <Plus className="h-4 w-4" />
+          New Game
+        </button>
+      </div>
+    );
+  }
 
   const renderPlayerCardFor = (cardColor: PieceColor) => {
     const isCardEngine = usesEngine && engineColor === cardColor;
