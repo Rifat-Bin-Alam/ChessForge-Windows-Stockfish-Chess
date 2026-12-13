@@ -29,6 +29,9 @@
   "bundle": {
     "active": true,
     "targets": ["nsis"],
+    "publisher": "Rifat Bin Alam",
+    "homepage": "https://github.com/Rifat-Bin-Alam/ChessForge-Windows-Stockfish-Chess",
+    "category": "Game",
     "icon": [
       "icons/32x32.png",
       "icons/128x128.png",
@@ -42,9 +45,16 @@
     "shortDescription": "Offline Desktop Chess Suite with Stockfish Engine",
     "longDescription": "ChessForge is a standalone offline desktop chess application with Stockfish integration, SQLite persistence, time controls, and deep analysis. Developed by Rifat Bin Alam.",
     "windows": {
+      "webviewInstallMode": {
+        "type": "downloadBootstrapper",
+        "silent": true
+      },
       "nsis": {
         "installMode": "currentUser",
         "installerIcon": "icons/icon.ico",
+        "uninstallerIcon": "icons/icon.ico",
+        "startMenuFolder": "ChessForge",
+        "compression": "lzma",
         "displayLanguageSelector": false
       }
     }

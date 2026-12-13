@@ -1,0 +1,99 @@
+name: Build & Release Windows Installer
+
+on:
+  push:
+    tags:
+      - "v*.*.*"
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Release tag to publish (e.g. v1.0.1)"
+        required: true
+        type: string
+
+permissions:
+  contents: write
+
+jobs:
+  release-windows:
+    name: Windows x64 (NSIS Setup + Portable ZIP)
+    runs-on: windows-latest
+
+    steps:
+      - name: Determine release tag
+        id: meta
+        shell: pwsh
+        run: |
+          if ("${{ github.event_name }}" -eq "workflow_dispatch") {
+            $tag = "${{ inputs.tag }}"
+          } else {
+            $tag = "${{ github.ref_name }}"
+          }
+          echo "tag=$tag" >> $env:GITHUB_OUTPUT
+
+      - name: Check if release assets already exist
+        id: check
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          $tag = "${{ steps.meta.outputs.tag }}"
+          $headers = @{
+            Authorization = "Bearer $env:GH_TOKEN"
+            "User-Agent"  = "ChessForge-CI"
+            Accept        = "application/vnd.github+json"
+          }
+          try {
+            $rel = Invoke-RestMethod -Uri "https://api.github.com/repos/${{ github.repository }}/releases/tags/$tag" -Headers $headers
+            $hasSetup = ($rel.assets | Where-Object { $_.name -like "ChessForge_*_x64-setup.exe" }).Count -gt 0
+            if ($hasSetup -and "${{ github.event_name }}" -ne "workflow_dispatch") {
+              Write-Host "Release $tag already has published setup assets; skipping duplicate build."
+              echo "skip=true" >> $env:GITHUB_OUTPUT
+              exit 0
+            }
+          } catch {
+            # Release does not exist yet — proceed with build
+          }
+          echo "skip=false" >> $env:GITHUB_OUTPUT
+
+      - name: Checkout repository
+        if: steps.check.outputs.skip != 'true'
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        if: steps.check.outputs.skip != 'true'
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: "npm"
+
+      - name: Setup Rust stable
+        if: steps.check.outputs.skip != 'true'
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Cache Rust build artifacts
+        if: steps.check.outputs.skip != 'true'
+        uses: swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri
+
+      - name: Install frontend dependencies
+        if: steps.check.outputs.skip != 'true'
+        run: npm ci
+
+      - name: Run tests, build NSIS installer, and package portable ZIP
+        if: steps.check.outputs.skip != 'true'
+        shell: pwsh
+        run: .\scripts\package-release.ps1
+
+      - name: Publish GitHub Release
+        if: steps.check.outputs.skip != 'true'
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ steps.meta.outputs.tag }}
+          name: "ChessForge ${{ steps.meta.outputs.tag }} — Windows x64"
+          generate_release_notes: true
+          files: |
+            release-artifacts/ChessForge_*_x64-setup.exe
+            release-artifacts/ChessForge_*_x64-portable.zip
+            release-artifacts/SHA256SUMS.txt

@@ -10,6 +10,7 @@ coverage/
 # Rust / Tauri
 src-tauri/target/
 src-tauri/gen/
+release-artifacts/
 *.pdb
 
 # Databases & Engine Logs
